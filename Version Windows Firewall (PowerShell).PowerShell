@@ -1,0 +1,83 @@
+param(
+    [string]$Target
+)
+
+$Date = Get-Date -Format "yyyy-MM-dd_HH-mm"
+$Report = "windows_firewall_audit_$Date.txt"
+
+"===================================" | Tee-Object $Report
+" WINDOWS FIREWALL AUDIT " | Tee-Object -Append $Report
+" Cible : $Target" | Tee-Object -Append $Report
+" Date   : $Date" | Tee-Object -Append $Report
+"===================================" | Tee-Object -Append $Report
+
+# ==========================================
+# Etat Firewall Windows
+# ==========================================
+
+"[+] Etat du Windows Defender Firewall" | Tee-Object -Append $Report
+
+Get-NetFirewallProfile | Tee-Object -Append $Report
+
+# ==========================================
+# Règles activées
+# ==========================================
+
+"[+] Règles actives" | Tee-Object -Append $Report
+
+Get-NetFirewallRule |
+Where-Object {$_.Enabled -eq "True"} |
+Select-Object DisplayName, Direction, Action |
+Format-Table | Out-String |
+Tee-Object -Append $Report
+
+# ==========================================
+# Vérification Nmap
+# ==========================================
+
+$nmap = Get-Command nmap -ErrorAction SilentlyContinue
+
+if (-not $nmap) {
+    "[ERREUR] Nmap non installé." | Tee-Object -Append $Report
+    exit
+}
+
+# ==========================================
+# Scan TCP
+# ==========================================
+
+"[1] Scan TCP SYN" | Tee-Object -Append $Report
+
+nmap -sS -Pn -p 1-1000 $Target |
+Tee-Object -Append $Report
+
+# ==========================================
+# Ports filtrés
+# ==========================================
+
+"[2] Détection des ports filtrés" | Tee-Object -Append $Report
+
+nmap -sA -Pn $Target |
+Tee-Object -Append $Report
+
+# ==========================================
+# Scan UDP
+# ==========================================
+
+"[3] Scan UDP" | Tee-Object -Append $Report
+
+nmap -sU --top-ports 50 $Target |
+Tee-Object -Append $Report
+
+# ==========================================
+# IDS / Firewall
+# ==========================================
+
+"[4] Détection Firewall/IDS" | Tee-Object -Append $Report
+
+nmap -sV --script firewall-bypass,firewall-detect $Target |
+Tee-Object -Append $Report
+
+"===================================" | Tee-Object -Append $Report
+" Audit terminé : $Report"
+"==================================="
